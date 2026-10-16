@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from eval import provenance
+
 import csv
 import subprocess
 import sys
@@ -31,6 +33,7 @@ def _time_wrapped(cmd) -> float:
     return time.perf_counter() - t0
 
 def run() -> dict:
+    provenance.start("exp3")
     RESULTS.mkdir(exist_ok=True)
     rows = []
     for wname, cmd in WORKLOADS.items():

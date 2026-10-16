@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from eval import provenance
+
 import csv
 import os
 import tempfile
@@ -25,6 +27,7 @@ def _sparse_file(path: Path, size: int) -> None:
             f.write(b"\0")
 
 def run() -> dict:
+    provenance.start("exp5")
     RESULTS.mkdir(exist_ok=True)
     from gpualert.artifacts import find_artifacts, prepare_attachments
 

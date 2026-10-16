@@ -8,6 +8,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from eval import (
+    corpus_templates,
+    provenance,
     exp1_classifier,
     exp2_log_survival,
     exp3_overhead,
@@ -16,6 +18,7 @@ from eval import (
 )
 
 EXPERIMENTS = [
+    ("Corpus diversity", corpus_templates.run),
     ("Experiment 1: classification quality", exp1_classifier.run),
     ("Experiment 2: log survival", exp2_log_survival.run),
     ("Experiment 3: wrapper overhead", exp3_overhead.run),
@@ -24,6 +27,7 @@ EXPERIMENTS = [
 ]
 
 def main() -> int:
+    provenance.require_gpualert()
     failures = 0
     for title, fn in EXPERIMENTS:
         print(f"\n=== {title} ===")

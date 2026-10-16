@@ -4,3 +4,4 @@
 numpy>=1.23
 matplotlib>=3.5
 pytest
+gpualert>=0.1.6

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from eval import provenance
+
 import csv
 from datetime import datetime
 from pathlib import Path
@@ -37,6 +39,7 @@ def _bad_smtp_config():
     return cfg
 
 def run() -> dict:
+    provenance.start("exp4")
     RESULTS.mkdir(exist_ok=True)
     from gpualert.notifier.email_notifier import EmailNotifier
 

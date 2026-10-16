@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from eval import provenance
+
 import csv
 from pathlib import Path
 
@@ -23,6 +25,7 @@ def _bootstrap_macro_f1_ci(y_true, y_pred, seed=0):
     return bootstrap_metric_ci(y_true, stat, n_boot=1000, seed=seed)
 
 def run(samples=None) -> dict:
+    provenance.start("exp1")
     RESULTS.mkdir(exist_ok=True)
     samples = samples if samples is not None else load()
     y_true = [s["mode"] for s in samples]
