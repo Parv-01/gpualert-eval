@@ -7,6 +7,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+from eval import provenance
 from eval.stats import fisher_exact_2x2, wilson_interval
 
 RESULTS = Path(__file__).resolve().parent.parent / "results"
@@ -27,7 +28,7 @@ def _child_src(fault: str) -> str:
     raise ValueError(fault)
 
 FAULTS = ["python_exception", "segfault", "sigkill", "exec_failure"]
-METHODS = ["gpualert", "redirect", "nohup"]
+METHODS = ["gpualert", "shell_redirect", "nohup", "popen_direct"]
 
 def _run_gpualert(cmd, logdir) -> str:
     from gpualert.launcher import run_job
@@ -38,10 +39,16 @@ def _run_gpualert(cmd, logdir) -> str:
     except Exception:
         return ""
 
-def _run_redirect(cmd, logdir) -> str:
-    log = Path(logdir) / "redirect.log"
+def _run_popen_direct(cmd, logdir) -> str:
+    log = Path(logdir) / "popen_direct.log"
     with log.open("w") as f:
         subprocess.run(cmd, stdout=f, stderr=subprocess.STDOUT)
+    return log.read_text(errors="replace") if log.exists() else ""
+
+def _run_shell_redirect(cmd, logdir) -> str:
+    log = Path(logdir) / "shell_redirect.log"
+    subprocess.run(["/bin/sh", "-c", '"$0" "$@" > "$LOG" 2>&1', *cmd],
+                   env={**os.environ, "LOG": str(log)})
     return log.read_text(errors="replace") if log.exists() else ""
 
 def _run_nohup(cmd, logdir) -> str:
@@ -51,7 +58,8 @@ def _run_nohup(cmd, logdir) -> str:
         subprocess.run(full, stdout=f, stderr=subprocess.STDOUT)
     return log.read_text(errors="replace") if log.exists() else ""
 
-RUNNERS = {"gpualert": _run_gpualert, "redirect": _run_redirect, "nohup": _run_nohup}
+RUNNERS = {"gpualert": _run_gpualert, "shell_redirect": _run_shell_redirect,
+           "nohup": _run_nohup, "popen_direct": _run_popen_direct}
 
 def _make_cmd(fault: str, tmp: str):
     if fault == "exec_failure":
@@ -62,6 +70,7 @@ def _make_cmd(fault: str, tmp: str):
     return [sys.executable, "-u", str(src)]
 
 def run() -> dict:
+    provenance.start("exp2")
     RESULTS.mkdir(exist_ok=True)
     rows = []
     cells = {}
@@ -99,15 +108,15 @@ def run() -> dict:
         w.writerows(rows)
 
     g = nonempty[("gpualert", "exec_failure")]
-    r = nonempty[("redirect", "exec_failure")]
-    p = fisher_exact_2x2(g, N_TRIALS - g, r, N_TRIALS - r)
-    (RESULTS / "exp2_fisher.txt").write_text(
-        "Fisher exact, exec_failure: gpualert vs shell redirect\n"
-        "DV = log file exists and is non-empty after the failure\n"
-        f"  gpualert non-empty log : {g}/{N_TRIALS}\n"
-        f"  redirect non-empty log : {r}/{N_TRIALS}\n"
-        f"  two-sided p            : {p:.3e}\n"
-    )
+    lines = ["Fisher exact, exec_failure: gpualert vs each baseline",
+             "DV = log file exists and is non-empty after the failure",
+             f"  gpualert non-empty log       : {g}/{N_TRIALS}"]
+    p = {}
+    for b in ("shell_redirect", "nohup", "popen_direct"):
+        r = nonempty[(b, "exec_failure")]
+        p[b] = fisher_exact_2x2(g, N_TRIALS - g, r, N_TRIALS - r)
+        lines.append(f"  {b:15s} non-empty log : {r}/{N_TRIALS}   two-sided p = {p[b]:.3e}")
+    (RESULTS / "exp2_fisher.txt").write_text("\n".join(lines) + "\n")
     return {"rows": rows, "fisher_p": p}
 
 if __name__ == "__main__":
